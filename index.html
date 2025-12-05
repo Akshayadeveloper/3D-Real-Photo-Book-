@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Memories Photobook</title>
+    <style>
+        :root {
+            --book-width: 400px;
+            --book-height: 550px;
+            --page-bg: #fdfdfd;
+            --cover-bg: #2c3e50;
+            --duration: 1.2s;
+            --easing: cubic-bezier(0.645, 0.045, 0.355, 1);
+        }
+
+        @media (max-width: 900px) {
+            :root {
+                --book-width: 42vw;
+                --book-height: 58vw;
+            }
+        }
+        
+        @media (max-width: 600px) {
+            :root {
+                --book-width: 85vw;
+                --book-height: 120vw;
+            }
+            /* On mobile, we center the book differently */
+            .scene {
+                justify-content: center;
+            }
+            .book {
+                transform: translateX(0) !important; /* Remove the offset shift on mobile for simpler view */
+            }
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            height: 100vh;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: #e0e5ec;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            perspective: 1500px;
+        }
+
+        .instruction {
+            position: absolute;
+            bottom: 30px;
+            color: #7f8c8d;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            pointer-events: none;
+            text-align: center;
+            width: 100%;
+        }
+
+        /* 3D Scene */
+        .scene {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            perspective: 2000px;
+        }
+
+        /* The Book Container */
+        .book {
+            position: relative;
+            width: var(--book-width);
+            height: var(--book-height);
+            transform-style: preserve-3d;
+            transition: transform 1s ease;
+            /* Initial slight rotation for style */
+            transform: translateY(20px); 
+        }
+
+        /* Individual Pages */
+        .page {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            transform-origin: left center;
+            transform-style: preserve-3d;
+            transition: transform var(--duration) var(--easing), z-index 0s calc(var(--duration) / 2);
+            cursor: pointer;
+            border-radius: 4px 12px 12px 4px;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.05);
+        }
+
+        /* Front and Back of each page */
+        .front, .back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            backface-visibility: hidden;
+            background-color: var(--page-bg);
+            overflow: hidden;
+            border-radius: 4px 12px 12px 4px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+
+        .front {
+            z-index: 2;
+        }
+
+        .back {
+            transform: rotateY(180deg);
+            z-index: 1;
+            /* Shadow to simulate spine curvature on back pages */
+            background-image: linear-gradient(to right, rgba(0,0,0,0.15) 0%, rgba(0,0,0,0) 10%);
+        }
+        
+        /* Inner shadow for front pages near spine */
+        .front::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            width: 20px;
+            background: linear-gradient(to right, rgba(0,0,0,0.1), transparent);
+            pointer-events: none;
+        }
+
+        /* Page Content Styling */
+        .page-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            position: relative;
+        }
+
+        .photo-frame {
+            width: 90%;
+            height: 65%;
+            background: #eee;
+            padding: 10px;
+            background: #fff;
+            box-shadow: 0 2px 15px rgba(0,0,0,0.1);
+            transform: rotate(-1deg);
+            transition: transform 0.3s;
+        }
+        
+        .page:hover .photo-frame {
+            transform: rotate(0deg) scale(1.02);
+        }
+
+        .photo {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            filter: sepia(10%);
+        }
+
+        .caption {
+            margin-top: 25px;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 1.1rem;
+            color: #444;
+            text-align: center;
+            width: 80%;
+            line-height: 1.4;
+        }
+
+        .page-number {
+            position: absolute;
+            bottom: 15px;
+            font-size: 0.8rem;
+            color: #aaa;
+        }
+        .front .page-number { right: 20px; }
+        .back .page-number { left: 20px; }
+
+        /* Hard Cover Styling */
+        .page.cover {
+            border-radius: 4px 16px 16px 4px;
+        }
+        .page.cover .front {
+            background: var(--cover-bg);
+            color: #fff;
+            border: 2px solid #34495e;
+            box-shadow: inset 4px 0 10px rgba(0,0,0,0.3);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+        }
+        .page.cover .back {
+            background: var(--cover-bg);
+            border: 2px solid #34495e;
+        }
+        
+        .cover-title {
+            font-family: 'Playfair Display', serif;
+            font-size: 2.5rem;
+            border: 3px double #fff;
+            padding: 20px;
+            letter-spacing: 2px;
+        }
+
+        .cover-texture {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            opacity: 0.2;
+            background-image: url("data:image/svg+xml,%3Csvg width='40' height='40' viewBox='0 0 40 40' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M20 20.5V18H0v-2h20v-2H0v-2h20v-2H0V8h20V6H0V4h20V2H0V0h22v20h2V0h2v20h2V0h2v20h2V0h2v20h2V0h2v20h2v2H0v-2h20v-2H0v-2h20v-2H0v-2h20v-2H0v-2h20v-2H0v-2h20v-2H0v-2h20v-2H0v-2h20V20.5z' fill='%23ffffff' fill-opacity='0.1' fill-rule='evenodd'/%3E%3C/svg%3E");
+        }
+
+        /* Flipped State */
+        .page.flipped {
+            transform: rotateY(-180deg);
+        }
+
+        /* Z-Index Handling Logic handled in JS, but defaults here */
+        /* Pages stack: 1 on top, 2 under... */
+        /* When flipped, logic reverses. */
+
+        /* Buttons */
+        .controls {
+            position: absolute;
+            bottom: 80px;
+            display: flex;
+            gap: 20px;
+            z-index: 100;
+        }
+
+        button {
+            padding: 10px 20px;
+            border: none;
+            background: #2c3e50;
+            color: white;
+            border-radius: 30px;
+            cursor: pointer;
+            font-weight: bold;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            transition: transform 0.2s, background 0.2s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            background: #34495e;
+        }
+
+        button:disabled {
+            background: #bdc3c7;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="scene">
+        <div class="book" id="book">
+            <!-- Pages will be generated by JS -->
+        </div>
+    </div>
+
+    <div class="controls">
+        <button id="btnPrev" onclick="goPrev()">Previous</button>
+        <button id="btnNext" onclick="goNext()">Next</button>
+    </div>
+
+    <div class="instruction">
+        Click page corners or buttons to flip &bull; Use Arrow Keys
+    </div>
+
+    <script>
+        // --- Data ---
+        const pagesData = [
+            {
+                type: 'cover-front',
+                title: "JOURNEYS",
+                subtitle: "2023 - 2024"
+            },
+            {
+                type: 'content',
+                frontImg: "https://images.unsplash.com/photo-1501854140884-07504b51e716?q=80&w=800&auto=format&fit=crop",
+                frontCaption: "Morning mist in the northern mountains.",
+                backImg: "https://images.unsplash.com/photo-1472214103451-9374bd1c798e?q=80&w=800&auto=format&fit=crop",
+                backCaption: "The serenity of the valley at dawn."
+            },
+            {
+                type: 'content',
+                frontImg: "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?q=80&w=800&auto=format&fit=crop",
+                frontCaption: "Wildflowers blooming in late spring.",
+                backImg: "https://images.unsplash.com/photo-1447752875215-b2761acb3c5d?q=80&w=800&auto=format&fit=crop",
+                backCaption: "Forest trails we walked for hours."
+            },
+            {
+                type: 'content',
+                frontImg: "https://images.unsplash.com/photo-1504674900247-0877df9cc836?q=80&w=800&auto=format&fit=crop",
+                frontCaption: "The taste of local autumn harvest.",
+                backImg: "https://images.unsplash.com/photo-1499002238440-d264edd596ec?q=80&w=800&auto=format&fit=crop",
+                backCaption: "Fields of gold before the harvest."
+            },
+            {
+                type: 'content',
+                frontImg: "https://images.unsplash.com/photo-1493246507139-91e8fad9978e?q=80&w=800&auto=format&fit=crop",
+                frontCaption: "Alpine lakes reflecting the sky.",
+                backImg: "https://images.unsplash.com/photo-1469474968028-56623f02e42e?q=80&w=800&auto=format&fit=crop",
+                backCaption: "The lonely road to nowhere."
+            },
+            {
+                type: 'cover-back',
+                text: "The End"
+            }
+        ];
+
+        // --- Setup ---
+        const book = document.getElementById('book');
+        let currentPage = 0; // 0 means book is closed (cover visible)
+        // Note: currentPage represents the index of the page currently ON TOP of the right stack.
+        // If 0, cover is on top. If 1, Page 1 has flipped to left, so Page 2 is on top of right.
+        
+        const totalSheets = pagesData.length; 
+
+        function initBook() {
+            pagesData.forEach((data, index) => {
+                const page = document.createElement('div');
+                page.className = `page ${data.type === 'cover-front' || data.type === 'cover-back' ? 'cover' : ''}`;
+                page.id = `page-${index}`;
+                // Initial Z-Index: Higher index pages are at the bottom.
+                // Page 0 (Cover) = z-index: N
+                // Page 1 = z-index: N-1
+                page.style.zIndex = totalSheets - index;
+                
+                // Front Face
+                const front = document.createElement('div');
+                front.className = 'front';
+                
+                // Back Face
+                const back = document.createElement('div');
+                back.className = 'back';
+
+                // Content Generation
+                if (data.type === 'cover-front') {
+                    front.innerHTML = `
+                        <div class="cover-texture"></div>
+                        <div class="cover-title">
+                            ${data.title}<br>
+                            <span style="font-size: 1rem; display:block; margin-top:10px; border:none;">${data.subtitle}</span>
+                        </div>
+                    `;
+                    // Inner cover (back of front cover)
+                    back.innerHTML = `<div class="page-content" style="background:#f0f0f0; justify-content:center; color:#888;"><i>Ex Libris</i></div>`;
+                } else if (data.type === 'cover-back') {
+                    // Inner back cover (front of back cover)
+                    front.innerHTML = `<div class="page-content" style="background:#f0f0f0;"></div>`;
+                    back.innerHTML = `
+                        <div class="cover-texture"></div>
+                        <div class="page-content" style="color:white;">${data.text}</div>
+                    `;
+                } else {
+                    // Regular Content Page
+                    front.innerHTML = `
+                        <div class="page-content">
+                            <div class="photo-frame"><img src="${data.frontImg}" class="photo" alt="Memory"></div>
+                            <div class="caption">${data.frontCaption}</div>
+                            <div class="page-number">${(index * 2) - 1}</div>
+                        </div>
+                    `;
+                    back.innerHTML = `
+                        <div class="page-content">
+                            <div class="photo-frame"><img src="${data.backImg}" class="photo" alt="Memory"></div>
+                            <div class="caption">${data.backCaption}</div>
+                            <div class="page-number">${index * 2}</div>
+                        </div>
+                    `;
+                }
+
+                // Click to flip logic
+                page.onclick = () => {
+                    if (index === currentPage) {
+                        goNext();
+                    } else if (index === currentPage - 1) {
+                        goPrev();
+                    }
+                };
+
+                page.appendChild(front);
+                page.appendChild(back);
+                book.appendChild(page);
+            });
+            updateButtons();
+        }
+
+        function goNext() {
+            if (currentPage >= totalSheets) return;
+            
+            const page = document.getElementById(`page-${currentPage}`);
+            if (page) {
+                page.classList.add('flipped');
+                // Adjust Z-Index logic for the "Left Stack"
+                // When a page flips to the left, it should land ON TOP of previous pages.
+                // Currently z-index is: 0: 10, 1: 9, 2: 8...
+                // If Page 0 flips, it has z:10. Page 1 has z:9. 
+                // Visually Page 0 covers Page 1 on the left? Yes, because 10 > 9.
+                // Wait. If Page 0 is flipped (left), and Page 1 is on right.
+                // If I flip Page 1, it lands on top of Page 0.
+                // Page 1 (z:9) < Page 0 (z:10). So Page 0 will draw ON TOP of Page 1 on the left.
+                // This is WRONG. On the left stack, higher index must be on top.
+                
+                // FIX: Change z-index after flip starts?
+                // Let's set a specific z-index rule dynamically.
+                // When flipped, z-index = 10 + index.
+                // When not flipped, z-index = 100 - index.
+                
+                page.style.zIndex = 10 + currentPage; 
+            }
+            currentPage++;
+            centerBook();
+            updateButtons();
+        }
+
+        function goPrev() {
+            if (currentPage <= 0) return;
+            
+            currentPage--;
+            const page = document.getElementById(`page-${currentPage}`);
+            if (page) {
+                page.classList.remove('flipped');
+                
+                // Revert z-index logic
+                // Delay slightly to prevent clipping during animation if needed, 
+                // but usually CSS z-index transitions need explicit timing.
+                // We set a delay in CSS: `z-index 0s calc(var(--duration) / 2)`
+                // This changes z-index halfway through the flip.
+                
+                setTimeout(() => {
+                    page.style.zIndex = totalSheets - currentPage;
+                }, 600); // Half of 1.2s duration
+            }
+            centerBook();
+            updateButtons();
+        }
+
+        // Center the book shift
+        // When opening the book, we want the "spine" to be in the center of screen.
+        // Initially, the book is closed, center is geometric center.
+        // When opened, the visual center shifts.
+        function centerBook() {
+            // Simple logic: If closed, center. If open, slide right slightly to accommodate left pages.
+            // Actually, keep it simple. Standard CSS centering is fine for this demo.
+            // On mobile we disabled translation.
+            if (window.innerWidth > 600) {
+                if (currentPage > 0 && currentPage < totalSheets) {
+                    book.style.transform = 'translateX(50%)'; // Move book right so spine is center
+                } else {
+                    book.style.transform = 'translateX(0)';
+                }
+            }
+        }
+
+        function updateButtons() {
+            document.getElementById('btnPrev').disabled = currentPage === 0;
+            document.getElementById('btnNext').disabled = currentPage === totalSheets;
+        }
+
+        // Keyboard navigation
+        document.addEventListener('keydown', (e) => {
+            if (e.key === "ArrowRight") goNext();
+            if (e.key === "ArrowLeft") goPrev();
+        });
+
+        // Initialize
+        initBook();
+
+    </script>
+</body>
+</html>
